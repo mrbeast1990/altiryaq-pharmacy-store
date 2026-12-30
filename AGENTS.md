@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Use TanStack file routes for pages, reusable storefront/admin components under src/components, and semantic CSS tokens in src/styles.css; keep the Arabic RTL experience consistent across screens.
+- Keep the Teryaq Flow contract in src/lib/flow.ts and its implementation server-only in flow.server.ts, exposed through flow.functions.ts; public catalog DTOs must exclude restricted prices.
+- Initial account and administration screens are explicitly disconnected previews: no simulated authenticated user, persistent management writes, invented catalog, or client-side access grants.
