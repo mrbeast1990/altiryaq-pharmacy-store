@@ -2835,3 +2835,73 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Customer accounts list */
+button.text-link {
+  border: 0;
+  background: transparent;
+}
+.admin-panel-note {
+  margin: 0 22px 16px;
+}
+.admin-table-head.customers-grid,
+.admin-table-row.customers-grid {
+  grid-template-columns: 1.1fr 1.3fr 0.8fr 0.8fr 2fr;
+  gap: 12px;
+}
+.admin-table-row {
+  display: grid;
+  align-items: center;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+.admin-table-row:last-child {
+  border-bottom: 0;
+}
+.admin-table-row > span {
+  min-width: 0;
+}
+.admin-table-row strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.admin-table-row small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  text-align: right;
+}
+.customer-email {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.customer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.customer-actions .button {
+  gap: 4px;
+}
+.customer-actions .role-select {
+  width: 135px;
+  min-height: 33px;
+  height: 33px;
+}
+@media (max-width: 900px) {
+  .admin-table-head.customers-grid {
+    display: none;
+  }
+  .admin-table-row.customers-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 14px 15px;
+  }
+  .admin-panel-note {
+    margin-inline: 15px;
+  }
+}

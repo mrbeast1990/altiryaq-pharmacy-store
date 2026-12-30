@@ -25,6 +25,7 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { categories } from "@/lib/pharmacy";
+import { useAuth } from "@/hooks/use-auth";
 
 export function StoreShell({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState(false);
@@ -32,6 +33,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [q, setQ] = useState("");
   const navigate = useNavigate();
+  const { user } = useAuth();
   useEffect(() => setHydrated(true), []);
   return (
     <div data-testid={hydrated ? "store-ready" : "store-loading"}>
@@ -73,7 +75,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
             <Link to="/account" className="account-link">
               <UserRound size={22} />
               <span>
-                <small>أهلاً بك</small>
+                <small>{user ? "تم تسجيل الدخول" : "أهلاً بك"}</small>
                 <strong>حسابي</strong>
               </span>
             </Link>
@@ -175,7 +177,6 @@ export function StoreShell({ children }: { children: ReactNode }) {
           <span>
             صحتك، أولاً <Plus size={12} />
           </span>
-          <Link to="/admin">لوحة الإدارة</Link>
         </div>
       </footer>
       <Link to="/about" className="floating-help" aria-label="المساعدة والتواصل">

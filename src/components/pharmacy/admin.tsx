@@ -25,6 +25,7 @@ import {
   Save,
   Check,
   RefreshCw,
+  LogOut,
 } from "lucide-react";
 import { Brand } from "./brand";
 import { EmptyState } from "./empty-state";
@@ -37,8 +38,16 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-const route = getRouteApi("/admin");
-const sections = [
+import { useAuth, useSignOut } from "@/hooks/use-auth";
+import { roleLabels, type AdminAccess, type AdminSection } from "@/lib/accounts";
+import {
+  ActivityPanel,
+  CustomersPanel,
+  PendingAccountsPanel,
+  usePendingCount,
+} from "./admin-customers";
+const route = getRouteApi("/_authenticated/admin");
+const allSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "الرئيسية", icon: LayoutDashboard },
   { id: "orders", label: "الطلبات", icon: ShoppingBag },
   { id: "customers", label: "العملاء", icon: UsersRound },
@@ -47,13 +56,18 @@ const sections = [
   { id: "settings", label: "إعدادات المتجر", icon: Settings2 },
   { id: "connection", label: "حالة الربط", icon: Unplug },
 ];
-export function AdminPage() {
+export function AdminPage({ access }: { access: AdminAccess }) {
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const view = sections.some((s) => s.id === search.view)
-    ? (search.view ?? "overview")
-    : "overview";
-  const current = sections.find((s) => s.id === view);
+  const { user } = useAuth();
+  const signOut = useSignOut();
+  const can = (id: AdminSection) => access.sections.includes(id);
+  const isManager = access.roles.includes("manager");
+  const sections = allSections.filter((s) => can(s.id));
+  const current = sections.find((s) => s.id === search.view) ?? sections[0];
+  const view = current?.id ?? "overview";
+  const pendingCount = usePendingCount(isManager);
+  const roleLabel = access.roles.map((role) => roleLabels[role]).join("، ");
   const [menu, setMenu] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -91,20 +105,12 @@ export function AdminPage() {
       </div>
     </>
   );
-  const tabs =
-    view === "customers"
-      ? [
-          { value: "all", label: "الكل" },
-          { value: "pending", label: "بانتظار الاعتماد" },
-          { value: "approved", label: "معتمد" },
-          { value: "rejected", label: "مرفوض" },
-        ]
-      : [
-          { value: "all", label: "كل الطلبات" },
-          { value: "new", label: "جديد" },
-          { value: "processing", label: "قيد التجهيز" },
-          { value: "completed", label: "مكتمل" },
-        ];
+  const tabs = [
+    { value: "all", label: "كل الطلبات" },
+    { value: "new", label: "جديد" },
+    { value: "processing", label: "قيد التجهيز" },
+    { value: "completed", label: "مكتمل" },
+  ];
   return (
     <div className="admin-app" data-testid={hydrated ? "admin-ready" : "admin-loading"}>
       <aside className="admin-sidebar">{nav}</aside>
@@ -124,7 +130,7 @@ export function AdminPage() {
           </div>
           <div>
             <span className="admin-mode">
-              <ShieldCheck size={14} /> معاينة الإدارة
+              <ShieldCheck size={14} /> {roleLabel}
             </span>
             <button
               className="icon-button"
@@ -133,15 +139,25 @@ export function AdminPage() {
             >
               <Bell size={20} />
             </button>
-            <span className="admin-avatar">ت</span>
+            <span className="admin-avatar" title={user?.email ?? ""}>
+              {(user?.email ?? "ت").charAt(0).toUpperCase()}
+            </span>
+            <button
+              className="icon-button"
+              aria-label="تسجيل الخروج"
+              title="تسجيل الخروج"
+              onClick={() => void signOut()}
+            >
+              <LogOut size={20} />
+            </button>
           </div>
         </header>
         <main className="admin-content">
           <div className="admin-preview">
             <Info size={19} />
             <p>
-              <strong>وضع المعاينة</strong> — هذه واجهة الإدارة فقط. الحسابات والطلبات والتعديلات
-              غير متصلة، ولا تُحفظ أي تغييرات.
+              <strong>الحسابات والصلاحيات مفعّلة</strong> — الطلبات والكتالوج وإعدادات المتجر غير
+              متصلة بعد، ولا تُحفظ تغييراتها.
             </p>
           </div>
           <div className="admin-page-heading">
@@ -175,61 +191,75 @@ export function AdminPage() {
             <>
               <div className="admin-stats">
                 {[
-                  { label: "الطلبات الجديدة", icon: ShoppingBag, detail: "لا توجد طلبات بعد" },
                   {
+                    section: "orders" as const,
+                    label: "الطلبات الجديدة",
+                    icon: ShoppingBag,
+                    detail: "لا توجد طلبات بعد",
+                  },
+                  {
+                    section: "customers" as const,
                     label: "بانتظار اعتماد الحساب",
                     icon: UsersRound,
-                    detail: "لا توجد حسابات للمراجعة",
+                    detail: pendingCount ? "حسابات تحتاج مراجعتك" : "لا توجد حسابات للمراجعة",
+                    count: String(pendingCount),
                   },
-                  { label: "المنتجات المنشورة", icon: Package, detail: "بانتظار ربط الكتالوج" },
                   {
+                    section: "catalog" as const,
+                    label: "المنتجات المنشورة",
+                    icon: Package,
+                    detail: "بانتظار ربط الكتالوج",
+                  },
+                  {
+                    section: "categories" as const,
                     label: "الأقسام المتاحة",
                     icon: Grid2X2,
                     detail: "4 أقسام إضافية قريباً",
                     count: "3",
                   },
-                ].map((s) => (
-                  <div className="stat-card" key={s.label}>
-                    <div>
-                      <span>{s.label}</span>
-                      <span className="stat-icon">
-                        <s.icon size={20} />
-                      </span>
+                ]
+                  .filter((s) => can(s.section))
+                  .map((s) => (
+                    <div className="stat-card" key={s.label}>
+                      <div>
+                        <span>{s.label}</span>
+                        <span className="stat-icon">
+                          <s.icon size={20} />
+                        </span>
+                      </div>
+                      <strong>{s.count ?? "0"}</strong>
+                      <p>{s.detail}</p>
                     </div>
-                    <strong>{s.count ?? "0"}</strong>
-                    <p>{s.detail}</p>
-                  </div>
-                ))}
+                  ))}
               </div>
               <div className="admin-dashboard-grid">
-                <section className="admin-panel">
-                  <div className="admin-panel-heading">
-                    <h2>أحدث الطلبات</h2>
-                    <Link to="/admin" search={{ view: "orders" }}>
-                      عرض الكل <ArrowLeft size={14} />
-                    </Link>
-                  </div>
-                  <EmptyState
-                    compact
-                    icon={ShoppingBag}
-                    title="لا توجد طلبات حتى الآن"
-                    description="ستظهر الطلبات هنا عند تفعيل المتجر واستقبال أول طلب."
-                  />
-                </section>
-                <section className="admin-panel">
-                  <div className="admin-panel-heading">
-                    <h2>حسابات بانتظار الاعتماد</h2>
-                    <Link to="/admin" search={{ view: "customers" }}>
-                      عرض الكل <ArrowLeft size={14} />
-                    </Link>
-                  </div>
-                  <EmptyState
-                    compact
-                    icon={UsersRound}
-                    title="لا توجد حسابات للمراجعة"
-                    description="الحسابات الجديدة ستظهر هنا بعد تفعيل التسجيل."
-                  />
-                </section>
+                {can("orders") && (
+                  <section className="admin-panel">
+                    <div className="admin-panel-heading">
+                      <h2>أحدث الطلبات</h2>
+                      <Link to="/admin" search={{ view: "orders" }}>
+                        عرض الكل <ArrowLeft size={14} />
+                      </Link>
+                    </div>
+                    <EmptyState
+                      compact
+                      icon={ShoppingBag}
+                      title="لا توجد طلبات حتى الآن"
+                      description="ستظهر الطلبات هنا عند تفعيل المتجر واستقبال أول طلب."
+                    />
+                  </section>
+                )}
+                {can("customers") && (
+                  <section className="admin-panel">
+                    <div className="admin-panel-heading">
+                      <h2>حسابات بانتظار الاعتماد</h2>
+                      <Link to="/admin" search={{ view: "customers", filter: "pending" }}>
+                        عرض الكل <ArrowLeft size={14} />
+                      </Link>
+                    </div>
+                    <PendingAccountsPanel />
+                  </section>
+                )}
               </div>
               <div className="admin-dashboard-grid">
                 <section className="admin-panel">
@@ -248,15 +278,19 @@ export function AdminPage() {
                       <span>
                         <Clock3 size={19} /> ربط Teryaq Flow
                       </span>
-                      <Link to="/admin" search={{ view: "connection" }}>
-                        غير متصل <ChevronLeft size={15} />
-                      </Link>
+                      {can("connection") ? (
+                        <Link to="/admin" search={{ view: "connection" }}>
+                          غير متصل <ChevronLeft size={15} />
+                        </Link>
+                      ) : (
+                        <span className="muted">غير متصل</span>
+                      )}
                     </div>
                     <div>
                       <span>
-                        <Clock3 size={19} /> تسجيل العملاء والصلاحيات
+                        <CircleCheck size={19} /> تسجيل العملاء والصلاحيات
                       </span>
-                      <span className="muted">غير متصل</span>
+                      <span className="badge">مفعّل</span>
                     </div>
                     <div>
                       <span>
@@ -266,33 +300,37 @@ export function AdminPage() {
                     </div>
                   </div>
                 </section>
-                <section className="admin-panel">
-                  <div className="admin-panel-heading">
-                    <h2>النشاط الأخير</h2>
+                {isManager && (
+                  <section className="admin-panel">
+                    <div className="admin-panel-heading">
+                      <h2>النشاط الأخير</h2>
+                    </div>
+                    <ActivityPanel />
+                  </section>
+                )}
+              </div>
+              {can("connection") && (
+                <div className="admin-connection-callout">
+                  <span className="empty-icon">
+                    <Unplug size={26} />
+                  </span>
+                  <div>
+                    <h3>متجرك ينتظر ربط Teryaq Flow</h3>
+                    <p>بعد الربط، اختر المنتجات وراجع أسماءها وأسعارها قبل نشرها للعملاء.</p>
                   </div>
-                  <EmptyState
-                    compact
-                    icon={Clock3}
-                    title="لا يوجد نشاط مسجل"
-                    description="سيظهر النشاط الفعلي للإدارة بعد تفعيل الربط."
-                  />
-                </section>
-              </div>
-              <div className="admin-connection-callout">
-                <span className="empty-icon">
-                  <Unplug size={26} />
-                </span>
-                <div>
-                  <h3>متجرك ينتظر ربط Teryaq Flow</h3>
-                  <p>بعد الربط، اختر المنتجات وراجع أسماءها وأسعارها قبل نشرها للعملاء.</p>
+                  <Link
+                    to="/admin"
+                    search={{ view: "connection" }}
+                    className="button button-outline"
+                  >
+                    حالة الربط <ArrowLeft size={15} />
+                  </Link>
                 </div>
-                <Link to="/admin" search={{ view: "connection" }} className="button button-outline">
-                  حالة الربط <ArrowLeft size={15} />
-                </Link>
-              </div>
+              )}
             </>
           )}
-          {(view === "orders" || view === "customers") && (
+          {view === "customers" && <CustomersPanel />}
+          {view === "orders" && (
             <section className="admin-panel">
               <div className="admin-filter-tabs">
                 {tabs.map((t) => (
@@ -311,12 +349,8 @@ export function AdminPage() {
                 <div className="store-search">
                   <Search size={18} />
                   <input
-                    aria-label={view === "customers" ? "بحث العملاء" : "بحث الطلبات"}
-                    placeholder={
-                      view === "customers"
-                        ? "ابحث عن اسم العميل أو البريد..."
-                        : "ابحث برقم الطلب أو اسم العميل..."
-                    }
+                    aria-label="بحث الطلبات"
+                    placeholder="ابحث برقم الطلب أو اسم العميل..."
                     value={search.q ?? ""}
                     onChange={(e) =>
                       void navigate({
@@ -341,27 +375,14 @@ export function AdminPage() {
                 </Select>
               </div>
               <div className="admin-table-head">
-                {(view === "customers"
-                  ? ["العميل", "البريد الإلكتروني", "حالة الحساب", "تاريخ التسجيل", "الإجراءات"]
-                  : ["رقم الطلب", "العميل", "حالة الطلب", "تاريخ الطلب", "الإجراءات"]
-                ).map((t) => (
+                {["رقم الطلب", "العميل", "حالة الطلب", "تاريخ الطلب", "الإجراءات"].map((t) => (
                   <span key={t}>{t}</span>
                 ))}
               </div>
               <EmptyState
-                icon={view === "customers" ? UsersRound : ShoppingBag}
-                title={
-                  search.q
-                    ? "لا توجد نتائج مطابقة"
-                    : view === "customers"
-                      ? "لا توجد حسابات عملاء بعد"
-                      : "لا توجد طلبات بعد"
-                }
-                description={
-                  view === "customers"
-                    ? "ستتمكن من مراجعة العملاء واعتماد أو رفض حساباتهم بعد تفعيل التسجيل والصلاحيات."
-                    : "ستظهر الطلبات الفعلية وتفاصيلها هنا بعد تفعيل الطلب الآمن. التصدير غير متاح دون بيانات."
-                }
+                icon={ShoppingBag}
+                title={search.q ? "لا توجد نتائج مطابقة" : "لا توجد طلبات بعد"}
+                description="ستظهر الطلبات الفعلية وتفاصيلها هنا بعد تفعيل الطلب الآمن. التصدير غير متاح دون بيانات."
               />
             </section>
           )}
@@ -403,13 +424,15 @@ export function AdminPage() {
                   title="الكتالوج غير متصل بعد"
                   description="ربط Teryaq Flow مطلوب لاختيار المنتجات ومراجعة الوصف والصورة والأسعار وإدارة النشر."
                 >
-                  <Link
-                    to="/admin"
-                    search={{ view: "connection" }}
-                    className="button button-outline"
-                  >
-                    عرض حالة الربط <ArrowLeft size={16} />
-                  </Link>
+                  {can("connection") && (
+                    <Link
+                      to="/admin"
+                      search={{ view: "connection" }}
+                      className="button button-outline"
+                    >
+                      عرض حالة الربط <ArrowLeft size={16} />
+                    </Link>
+                  )}
                 </EmptyState>
               </section>
             </>
@@ -596,7 +619,7 @@ export function AdminPage() {
         </main>
         <footer className="admin-footer">
           <span>الترياق الشافي · لوحة الإدارة</span>
-          <span>واجهة أولية — الخدمات غير متصلة</span>
+          <span>الحسابات مفعّلة — باقي الخدمات غير متصلة</span>
         </footer>
       </div>
       <Sheet open={menu} onOpenChange={setMenu}>

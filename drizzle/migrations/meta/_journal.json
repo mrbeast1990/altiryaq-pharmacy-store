@@ -1,5 +1,20 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798674859954,
+      "tag": "0000_accounts_and_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798674932534,
+      "tag": "0001_remove_staff_roles",
+      "breakpoints": true
+    }
+  ]
 }
