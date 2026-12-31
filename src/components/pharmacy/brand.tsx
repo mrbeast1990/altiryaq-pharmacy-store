@@ -1,10 +1,13 @@
 import { Link } from "@tanstack/react-router";
+import { useSiteSettings } from "@/hooks/use-site-settings";
+import { shortName } from "@/lib/settings";
 export function Brand({ compact = false }: { compact?: boolean }) {
+  const { nameAr, nameEn } = useSiteSettings();
   return (
     <Link
       to="/"
       className={`brand ${compact ? "brand-compact" : ""}`}
-      aria-label="صيدلية الترياق الشافي — الرئيسية"
+      aria-label={`${nameAr} — الرئيسية`}
     >
       <span className="brand-symbol">
         <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -17,8 +20,8 @@ export function Brand({ compact = false }: { compact?: boolean }) {
         </svg>
       </span>
       <span>
-        <strong>الترياق الشافي</strong>
-        <small>AL TERIAQ PHARMACY</small>
+        <strong>{shortName(nameAr)}</strong>
+        <small>{nameEn.toUpperCase()}</small>
       </span>
     </Link>
   );

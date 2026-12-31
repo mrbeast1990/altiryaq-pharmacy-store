@@ -35,4 +35,5 @@ use the editor.
 - Accounts use Lovable Cloud email/password auth; one session listener lives in src/hooks/use-auth.tsx (AuthProvider in __root). Why: a second listener thrashes the router and cache.
 - Staff-only pages live under src/routes/_authenticated/ and get their allowed sections from a server function; role and status changes go only through manager-checked database functions, and the audit log is written by database triggers. Why: the client must never be able to grant access or skip the log.
 - Every new public table revokes all from anon and authenticated before granting exactly what its policies need. Why: default privileges otherwise leave columns writable.
-- Catalog, orders, settings and Flow screens remain disconnected previews: no persistent management writes or invented data there.
+- Catalog, orders and Flow screens remain disconnected previews: no persistent management writes or invented data there.
+- Pharmacy display settings are one site_settings row: the root route loader reads it through getPublicSettings (components use useSiteSettings), and only saveSettings writes it, behind a manager check and a manager-only update policy. Why: one public source for names and contact details, never hardcoded in components.

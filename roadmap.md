@@ -5,12 +5,10 @@
 - [x] Check desktop/mobile navigation, forms and empty states.
 
 - [x] Activate email/password accounts, customer profiles and approval, staff roles, protected /admin and audit log.
-
-## Waiting on the owner
-- First manager: register an account, then assign it the manager role in the database.
+- [x] Save pharmacy settings (names, contact, hours, delivery, banner) for managers and show them on the storefront.
 
 ## Disconnected by initial scope
 - Restricted prices and server-confirmed ordering are not built yet.
 - Flow catalog, inventory and pricing require its API contract and secure credentials.
-- Persistent admin changes, real exports and WhatsApp checkout remain disabled.
-- Real pharmacy logo, address, contact number and hours have not been supplied.
+- Persistent catalog, category and order changes, real exports and WhatsApp checkout remain disabled.
+- Real pharmacy logo has not been supplied; address, contact numbers and hours are blank until a manager enters them in إعدادات المتجر.

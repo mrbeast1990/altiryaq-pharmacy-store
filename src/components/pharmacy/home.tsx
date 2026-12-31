@@ -13,8 +13,14 @@ import {
 } from "lucide-react";
 import { categories, editorialImage } from "@/lib/pharmacy";
 import { EmptyState } from "./empty-state";
+import { useSiteSettings } from "@/hooks/use-site-settings";
 
 export function HomePage() {
+  const settings = useSiteSettings();
+  const headingLines = settings.bannerHeading.split("\n");
+  const lastLine = headingLines.pop() ?? "";
+  const cut = lastLine.lastIndexOf(" ");
+  const subLines = settings.bannerSubheading.split("\n").filter(Boolean);
   return (
     <main>
       <div className="container">
@@ -24,15 +30,24 @@ export function HomePage() {
               <span /> عناية تصنع الفرق
             </span>
             <h1>
-              لصحتك نهتم،
-              <br />
-              ولجمالك <span>نعتني.</span>
+              {headingLines.map((text) => (
+                <span key={text} className="hero-line">
+                  {text}
+                </span>
+              ))}
+              {lastLine.slice(0, cut + 1)}
+              <span>{lastLine.slice(cut + 1)}</span>
             </h1>
-            <p>
-              كل ما تحتاجه لصحتك وعنايتك اليومية،
-              <br />
-              في مكان واحد تثق به.
-            </p>
+            {subLines.length > 0 && (
+              <p>
+                {subLines.map((text, index) => (
+                  <span key={text}>
+                    {index > 0 && <br />}
+                    {text}
+                  </span>
+                ))}
+              </p>
+            )}
             <Link to="/store" className="button button-primary">
               اكتشف المتجر <ArrowLeft size={18} />
             </Link>
@@ -42,8 +57,12 @@ export function HomePage() {
           </div>
           <div className="hero-visual">
             <img
-              src={editorialImage}
-              alt="صورة تعبيرية للعناية بالبشرة مع أوراق طبيعية"
+              src={settings.bannerImageUrl || editorialImage}
+              alt={
+                settings.bannerImageUrl
+                  ? `صورة ${settings.nameAr}`
+                  : "صورة تعبيرية للعناية بالبشرة مع أوراق طبيعية"
+              }
               fetchPriority="high"
             />
             <div className="hero-image-label">

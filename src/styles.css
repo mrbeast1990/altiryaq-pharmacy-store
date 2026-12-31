@@ -2909,3 +2909,39 @@ button.text-link {
     margin-inline: 15px;
   }
 }
+
+/* Pharmacy settings form and the saved contact details it feeds */
+.hero h1 .hero-line {
+  display: block;
+  color: inherit;
+}
+.field-error {
+  color: var(--destructive);
+  font-weight: 500;
+  font-size: 10px;
+}
+.settings-form [aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+.settings-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 11px;
+}
+.settings-save > .form-notice {
+  flex: 1;
+}
+.form-notice-error {
+  background: color-mix(in oklch, var(--destructive) 10%, transparent);
+  color: var(--destructive);
+}
+.footer-grid > .footer-help > a.footer-phone {
+  display: inline-block;
+}
+.contact-link {
+  color: var(--primary);
+  unicode-bidi: plaintext;
+}

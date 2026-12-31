@@ -22,7 +22,6 @@ import {
   CircleCheck,
   ExternalLink,
   GripVertical,
-  Save,
   Check,
   RefreshCw,
   LogOut,
@@ -46,6 +45,8 @@ import {
   PendingAccountsPanel,
   usePendingCount,
 } from "./admin-customers";
+import { SettingsPanel } from "./admin-settings";
+import { useSiteSettings } from "@/hooks/use-site-settings";
 const route = getRouteApi("/_authenticated/admin");
 const allSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "الرئيسية", icon: LayoutDashboard },
@@ -60,6 +61,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const { user } = useAuth();
+  const settings = useSiteSettings();
   const signOut = useSignOut();
   const can = (id: AdminSection) => access.sections.includes(id);
   const isManager = access.roles.includes("manager");
@@ -101,7 +103,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
         <Link to="/" className="button button-outline">
           عرض المتجر <ExternalLink size={16} />
         </Link>
-        <p>صيدلية الترياق الشافي</p>
+        <p>{settings.nameAr}</p>
       </div>
     </>
   );
@@ -156,7 +158,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
           <div className="admin-preview">
             <Info size={19} />
             <p>
-              <strong>الحسابات والصلاحيات مفعّلة</strong> — الطلبات والكتالوج وإعدادات المتجر غير
+              <strong>الحسابات والصلاحيات وإعدادات المتجر مفعّلة</strong> — الطلبات والكتالوج غير
               متصلة بعد، ولا تُحفظ تغييراتها.
             </p>
           </div>
@@ -468,76 +470,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
               </div>
             </section>
           )}
-          {view === "settings" && (
-            <div className="settings-grid">
-              <section className="admin-panel">
-                <div className="admin-panel-heading">
-                  <h2>هوية الصيدلية</h2>
-                </div>
-                <div className="settings-form">
-                  <Brand />
-                  <label>
-                    اسم الصيدلية بالعربية
-                    <input defaultValue="صيدلية الترياق الشافي" />
-                  </label>
-                  <label>
-                    اسم الصيدلية بالإنجليزية
-                    <input defaultValue="Al Teriaq Pharmacy" dir="ltr" />
-                  </label>
-                  <p className="small-note">
-                    يمكن معاينة الحقول، لكن الحفظ غير متاح قبل تفعيل الإدارة.
-                  </p>
-                </div>
-              </section>
-              <section className="admin-panel">
-                <div className="admin-panel-heading">
-                  <h2>معلومات التواصل</h2>
-                </div>
-                <div className="settings-form">
-                  <label>
-                    رقم واتساب
-                    <input type="tel" placeholder="لم تتم إضافة رقم بعد" dir="ltr" />
-                  </label>
-                  <label>
-                    البريد الإلكتروني
-                    <input type="email" placeholder="لم تتم إضافة بريد بعد" dir="ltr" />
-                  </label>
-                  <label>
-                    عنوان الصيدلية
-                    <input placeholder="لم تتم إضافة عنوان بعد" />
-                  </label>
-                  <label>
-                    ساعات العمل
-                    <input placeholder="لم تتم إضافة ساعات العمل بعد" />
-                  </label>
-                </div>
-              </section>
-              <section className="admin-panel settings-banner">
-                <div className="admin-panel-heading">
-                  <h2>بانر الصفحة الرئيسية</h2>
-                  <span className="badge">واجهة أولية</span>
-                </div>
-                <div className="settings-form">
-                  <label>
-                    عنوان البانر
-                    <input defaultValue="لصحتك نهتم، ولجمالك نعتني." />
-                  </label>
-                  <label>
-                    وصف البانر
-                    <textarea defaultValue="كل ما تحتاجه لصحتك وعنايتك اليومية، في مكان واحد تثق به." />
-                  </label>
-                </div>
-              </section>
-              <div className="settings-save">
-                <span className="small-note">
-                  لم تُحفظ أي تغييرات. يتطلب الحفظ تفعيل تسجيل الإدارة والتخزين.
-                </span>
-                <button className="button button-primary" disabled>
-                  <Save size={17} /> حفظ الإعدادات
-                </button>
-              </div>
-            </div>
-          )}
+          {view === "settings" && <SettingsPanel />}
           {view === "connection" && (
             <>
               <section className="admin-panel connection-panel">
@@ -619,7 +552,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
         </main>
         <footer className="admin-footer">
           <span>الترياق الشافي · لوحة الإدارة</span>
-          <span>الحسابات مفعّلة — باقي الخدمات غير متصلة</span>
+          <span>الحسابات والإعدادات مفعّلة — باقي الخدمات غير متصلة</span>
         </footer>
       </div>
       <Sheet open={menu} onOpenChange={setMenu}>

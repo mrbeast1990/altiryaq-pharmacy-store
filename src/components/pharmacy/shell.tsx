@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/sheet";
 import { categories } from "@/lib/pharmacy";
 import { useAuth } from "@/hooks/use-auth";
+import { useSiteSettings } from "@/hooks/use-site-settings";
+import { whatsappLink } from "@/lib/settings";
 
 export function StoreShell({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState(false);
@@ -34,6 +36,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const [q, setQ] = useState("");
   const navigate = useNavigate();
   const { user } = useAuth();
+  const settings = useSiteSettings();
+  const whatsapp = whatsappLink(settings.whatsapp);
   useEffect(() => setHydrated(true), []);
   return (
     <div data-testid={hydrated ? "store-ready" : "store-loading"}>
@@ -42,7 +46,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
           <HeartHandshake size={15} /> عناية تستحقها، وثقة تعتمد عليها
         </span>
         <Link to="/about">
-          أهلاً بك في صيدلية الترياق الشافي <ArrowLeft size={13} />
+          أهلاً بك في {settings.nameAr} <ArrowLeft size={13} />
         </Link>
       </div>
       <header className="site-header">
@@ -128,15 +132,27 @@ export function StoreShell({ children }: { children: ReactNode }) {
               عناية موثوقة لك ولمن تحب.
             </p>
             <div className="social-icons">
-              <Link to="/about" aria-label="معلومات التواصل">
-                <MessageCircle size={18} />
-              </Link>
+              {whatsapp ? (
+                <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label="واتساب">
+                  <MessageCircle size={18} />
+                </a>
+              ) : (
+                <Link to="/about" aria-label="معلومات التواصل">
+                  <MessageCircle size={18} />
+                </Link>
+              )}
               <Link to="/about" aria-label="قنوات التواصل">
                 <Instagram size={18} />
               </Link>
-              <Link to="/about" aria-label="التواصل مع الصيدلية">
-                <Mail size={18} />
-              </Link>
+              {settings.email ? (
+                <a href={`mailto:${settings.email}`} aria-label="البريد الإلكتروني">
+                  <Mail size={18} />
+                </a>
+              ) : (
+                <Link to="/about" aria-label="التواصل مع الصيدلية">
+                  <Mail size={18} />
+                </Link>
+              )}
             </div>
           </div>
           <div>
@@ -164,16 +180,37 @@ export function StoreShell({ children }: { children: ReactNode }) {
           <div className="footer-help">
             <h3>نحن هنا للعناية بك</h3>
             <p>لديك سؤال؟ يسعدنا أن نساعدك.</p>
-            <Link to="/about" className="button button-outline">
-              <MessageCircle size={17} /> تواصل مع الصيدلية <ArrowLeft size={16} />
-            </Link>
+            {settings.address && <p data-testid="footer-address">{settings.address}</p>}
+            {settings.openingHours && <p data-testid="footer-hours">{settings.openingHours}</p>}
+            {settings.phone && (
+              <a href={`tel:${settings.phone}`} dir="ltr" className="footer-phone">
+                {settings.phone}
+              </a>
+            )}
+            {settings.deliveryAvailable && <p>{settings.deliveryText || "خدمة التوصيل متاحة"}</p>}
+            {whatsapp ? (
+              <a
+                href={whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="button button-outline"
+              >
+                <MessageCircle size={17} /> تواصل عبر واتساب <ArrowLeft size={16} />
+              </a>
+            ) : (
+              <Link to="/about" className="button button-outline">
+                <MessageCircle size={17} /> تواصل مع الصيدلية <ArrowLeft size={16} />
+              </Link>
+            )}
             <small>
               <ShieldCheck size={14} /> خصوصيتك وأمانك أولويتنا
             </small>
           </div>
         </div>
         <div className="container footer-bottom">
-          <span>© {new Date().getFullYear()} صيدلية الترياق الشافي. جميع الحقوق محفوظة.</span>
+          <span>
+            © {new Date().getFullYear()} {settings.nameAr}. جميع الحقوق محفوظة.
+          </span>
           <span>
             صحتك، أولاً <Plus size={12} />
           </span>
@@ -212,7 +249,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       <Sheet open={menu} onOpenChange={setMenu}>
         <SheetContent side="right" dir="rtl">
           <SheetTitle>القائمة الرئيسية</SheetTitle>
-          <SheetDescription>صيدلية الترياق الشافي</SheetDescription>
+          <SheetDescription>{settings.nameAr}</SheetDescription>
           <div className="mobile-nav">
             {[
               { to: "/" as const, name: "الرئيسية" },

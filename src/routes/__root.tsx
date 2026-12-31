@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { StoreShell } from "@/components/pharmacy/shell";
 import { AuthProvider } from "@/hooks/use-auth";
+import { getPublicSettings } from "@/lib/settings.functions";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -107,6 +108,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
   }),
+  // Pharmacy display settings for every page; a manager save refreshes them with router.invalidate().
+  loader: () => getPublicSettings(),
+  staleTime: 5 * 60_000,
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

@@ -73,6 +73,61 @@ export type Database = {
         }
         Relationships: []
       }
+      site_settings: {
+        Row: {
+          address: string
+          banner_heading: string
+          banner_image_url: string
+          banner_subheading: string
+          delivery_available: boolean
+          delivery_text: string
+          email: string
+          id: boolean
+          name_ar: string
+          name_en: string
+          opening_hours: string
+          phone: string
+          updated_at: string
+          updated_by: string | null
+          whatsapp: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          banner_heading?: string
+          banner_image_url?: string
+          banner_subheading?: string
+          delivery_available?: boolean
+          delivery_text?: string
+          email?: string
+          id?: boolean
+          name_ar?: string
+          name_en?: string
+          opening_hours?: string
+          phone?: string
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp?: string
+        }
+        Update: {
+          address?: string
+          banner_heading?: string
+          banner_image_url?: string
+          banner_subheading?: string
+          delivery_available?: boolean
+          delivery_text?: string
+          email?: string
+          id?: boolean
+          name_ar?: string
+          name_en?: string
+          opening_hours?: string
+          phone?: string
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
