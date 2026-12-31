@@ -32,4 +32,7 @@ use the editor.
 ## Application architecture
 - Use TanStack file routes for pages, reusable storefront/admin components under src/components, and semantic CSS tokens in src/styles.css; keep the Arabic RTL experience consistent across screens.
 - Keep the Teryaq Flow contract in src/lib/flow.ts and its implementation server-only in flow.server.ts, exposed through flow.functions.ts; public catalog DTOs must exclude restricted prices.
-- Initial account and administration screens are explicitly disconnected previews: no simulated authenticated user, persistent management writes, invented catalog, or client-side access grants.
+- Accounts use Lovable Cloud email/password auth; one session listener lives in src/hooks/use-auth.tsx (AuthProvider in __root). Why: a second listener thrashes the router and cache.
+- Staff-only pages live under src/routes/_authenticated/ and get their allowed sections from a server function; role and status changes go only through manager-checked database functions, and the audit log is written by database triggers. Why: the client must never be able to grant access or skip the log.
+- Every new public table revokes all from anon and authenticated before granting exactly what its policies need. Why: default privileges otherwise leave columns writable.
+- Catalog, orders, settings and Flow screens remain disconnected previews: no persistent management writes or invented data there.
