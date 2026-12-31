@@ -882,6 +882,10 @@
   line-height: 2.6;
   color: var(--muted-foreground);
 }
+/* The footer link rule above sets display:block, which let the logo mark fill the whole column. */
+.footer-grid > .footer-brand > a.brand {
+  display: inline-flex;
+}
 .footer-brand > .brand strong {
   font-size: 20px;
 }
