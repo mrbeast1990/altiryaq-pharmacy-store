@@ -23,7 +23,6 @@ import {
   ExternalLink,
   GripVertical,
   Check,
-  RefreshCw,
   LogOut,
 } from "lucide-react";
 import { Brand } from "./brand";
@@ -46,6 +45,7 @@ import {
   usePendingCount,
 } from "./admin-customers";
 import { SettingsPanel } from "./admin-settings";
+import { ConnectionTest } from "./admin-connection";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 const route = getRouteApi("/_authenticated/admin");
 const allSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
@@ -490,9 +490,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
                     لم يتم توفير عنوان الخدمة أو بيانات الوصول أو عقد التكامل. لا يتم جلب منتجات أو
                     مخزون أو أسعار من أي نظام خارجي.
                   </p>
-                  <button className="button button-outline" disabled>
-                    <RefreshCw size={17} /> فحص الاتصال
-                  </button>
+                  <ConnectionTest />
                 </div>
                 <div className="flow-diagram">
                   <div>

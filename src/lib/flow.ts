@@ -34,3 +34,8 @@ export type ApprovedCatalog =
   | { status: "connected"; products: ApprovedCatalogProduct[] }
   | { status: "locked"; reason: "pending" | "rejected" | "unverified"; products: [] }
   | { status: "unavailable"; reason: "not_configured" | "unavailable"; products: [] };
+
+/** Safe manager-only connectivity result. It never contains product records or credentials. */
+export type FlowConnectionTestResult =
+  | { status: "connected"; productCount: number }
+  | { status: "rejected" | "unavailable" | "not_configured" };

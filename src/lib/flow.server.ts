@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { ApprovedCatalog, ApprovedCatalogProduct, TeryaqFlowClient } from "./flow";
+import type {
+  ApprovedCatalog,
+  ApprovedCatalogProduct,
+  FlowConnectionTestResult,
+  TeryaqFlowClient,
+} from "./flow";
 
 /** Teryaq Flow Store API v1. Its products carry protected prices, so it is never used for visitors. */
 const FLOW_PRODUCTS_URL = "https://flow.altiryaq-pharma.com/api/store/v1/products";
@@ -20,7 +25,7 @@ export function createTeryaqFlowClient(): TeryaqFlowClient {
 }
 
 export type FlowFetchResult =
-  | { ok: true; products: ApprovedCatalogProduct[] }
+  | { ok: true; products: ApprovedCatalogProduct[]; productCount: number }
   | { ok: false; reason: "timeout" | "unauthorized" | "upstream" | "invalid" };
 
 function text(value: unknown, max: number): string {
@@ -137,7 +142,7 @@ export async function fetchFlowCatalog(options: {
       seen.add(product.id);
       products.push(product);
     }
-    return { ok: true, products };
+    return { ok: true, products, productCount: parsed.data.products.length };
   } catch (error) {
     // Log the error kind only: never the request, its headers or the upstream body.
     const name = error instanceof Error ? error.name : "unknown";
@@ -177,4 +182,23 @@ export async function loadApprovedCatalog(options: {
   });
   if (!result.ok) return { status: "unavailable", reason: "unavailable", products: [] };
   return { status: "connected", products: result.products };
+}
+
+/** Manager-only connectivity diagnostic. Returns a status and count, never product records. */
+export async function diagnoseFlowConnection(options: {
+  secret: string | undefined;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+}): Promise<FlowConnectionTestResult> {
+  const secret = options.secret?.trim() ?? "";
+  if (!secret || /\s/.test(secret)) return { status: "not_configured" };
+  const result = await fetchFlowCatalog({
+    secret,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+  });
+  if (!result.ok) {
+    return { status: result.reason === "unauthorized" ? "rejected" : "unavailable" };
+  }
+  return { status: "connected", productCount: result.productCount };
 }

@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,14 +28,16 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Application architecture
+
 - Use TanStack file routes for pages, reusable storefront/admin components under src/components, and semantic CSS tokens in src/styles.css; keep the Arabic RTL experience consistent across screens.
 - Keep the Teryaq Flow contract in src/lib/flow.ts and its implementation server-only in flow.server.ts, exposed through flow.functions.ts; public catalog DTOs must exclude restricted prices.
 - Price-bearing Flow data is returned only by server functions that use requireSupabaseAuth and re-read the caller's profile status per request (loadApprovedCatalog); the visitor catalog never calls Flow. Why: the Store API credential does not prove customer approval and its products carry prices.
 - Accounts use Lovable Cloud email/password auth; one session listener lives in src/hooks/use-auth.tsx (AuthProvider in __root). Why: a second listener thrashes the router and cache.
 - Staff-only pages live under src/routes/_authenticated/ and get their allowed sections from a server function; role and status changes go only through manager-checked database functions, and the audit log is written by database triggers. Why: the client must never be able to grant access or skip the log.
 - Every new public table revokes all from anon and authenticated before granting exactly what its policies need. Why: default privileges otherwise leave columns writable.
-- Admin catalog, orders and Flow screens remain disconnected previews, and Flow products are never copied into the database: no persistent management writes or invented data there.
+- Admin catalog and orders remain disconnected previews; the Flow screen has only a manager-only manual connection diagnostic. Flow products are never copied into the database: no persistent management writes or invented data there.
 - Pharmacy display settings are one site_settings row: the root route loader reads it through getPublicSettings (components use useSiteSettings), and only saveSettings writes it, behind a manager check and a manager-only update policy. Why: one public source for names and contact details, never hardcoded in components.

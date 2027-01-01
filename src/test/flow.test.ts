@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createTeryaqFlowClient, fetchFlowCatalog, loadApprovedCatalog } from "@/lib/flow.server";
+import {
+  createTeryaqFlowClient,
+  diagnoseFlowConnection,
+  fetchFlowCatalog,
+  loadApprovedCatalog,
+} from "@/lib/flow.server";
 
 const SECRET = "test-credential-do-not-leak";
 const flowProduct = {
@@ -212,5 +217,55 @@ describe("Credential stays on the server", () => {
     expect(mentions).toEqual(["flow.functions.ts", "flow.server.ts"]);
     const all = files.map((file) => readFileSync(file, "utf8")).join("\n");
     expect(all).not.toMatch(/VITE_[A-Z_]*FLOW/);
+  });
+});
+
+describe("Manager connection diagnostic", () => {
+  it("reports a valid empty response as connected with zero products", async () => {
+    const result = await diagnoseFlowConnection({
+      secret: SECRET,
+      fetchImpl: respond({ products: [] }),
+    });
+    expect(result).toEqual({ status: "connected", productCount: 0 });
+  });
+
+  it("returns only a product count for a valid non-empty response", async () => {
+    const result = await diagnoseFlowConnection({
+      secret: SECRET,
+      fetchImpl: respond({ products: [flowProduct] }),
+    });
+    expect(result).toEqual({ status: "connected", productCount: 1 });
+    expect(JSON.stringify(result)).not.toContain(SECRET);
+    expect(JSON.stringify(result)).not.toContain("كريم");
+  });
+
+  it.each([401, 403])("reports a rejected key for HTTP %i", async (status) => {
+    const result = await diagnoseFlowConnection({
+      secret: SECRET,
+      fetchImpl: respond({ error: "secret must not be returned" }, status),
+    });
+    expect(result).toEqual({ status: "rejected" });
+  });
+
+  it("reports a missing or invalid local secret without contacting Flow", async () => {
+    const fetchImpl = respond({ products: [flowProduct] });
+    for (const secret of [undefined, "", "   ", "not a valid secret"]) {
+      const result = await diagnoseFlowConnection({ secret, fetchImpl });
+      expect(result).toEqual({ status: "not_configured" });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("bounds a timeout and reports it as unavailable", async () => {
+    const hanging = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+    const result = await diagnoseFlowConnection({
+      secret: SECRET,
+      fetchImpl: hanging,
+      timeoutMs: 20,
+    });
+    expect(result).toEqual({ status: "unavailable" });
   });
 });

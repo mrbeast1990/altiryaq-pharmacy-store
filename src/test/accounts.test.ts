@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ADMIN_SECTIONS, sectionsForRoles } from "@/lib/accounts";
 
 describe("admin section access", () => {
@@ -23,5 +23,21 @@ describe("admin section access", () => {
     expect(sectionsForRoles(["order_staff"])).toEqual(["overview", "orders"]);
     expect(sectionsForRoles(["delivery"])).toEqual(["overview", "orders"]);
     expect(sectionsForRoles(["content_manager"])).toEqual(["overview", "catalog", "categories"]);
+  });
+});
+
+describe("manager authorization", () => {
+  it("denies a non-manager before a manager-only action can proceed", async () => {
+    const { assertManager } = await import("@/lib/accounts.server");
+    const supabase = {
+      rpc: vi.fn(async () => ({ data: false, error: null })),
+    };
+    await expect(
+      assertManager(supabase as unknown as Parameters<typeof assertManager>[0], "customer-id"),
+    ).rejects.toThrow("هذا الإجراء متاح للمدير فقط.");
+    expect(supabase.rpc).toHaveBeenCalledWith("has_role", {
+      _user_id: "customer-id",
+      _role: "manager",
+    });
   });
 });

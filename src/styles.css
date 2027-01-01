@@ -1957,6 +1957,23 @@
   margin: 12px 0 18px;
   line-height: 2;
 }
+.connection-test {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.connection-test-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.connection-test-result .badge {
+  min-height: 28px;
+}
 .flow-diagram {
   display: flex;
   align-items: center;
@@ -2858,6 +2875,16 @@
   }
   .connection-description p {
     font-size: 10px;
+  }
+  .connection-test {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .connection-test > .button {
+    width: 100%;
+  }
+  .connection-test-result {
+    justify-content: center;
   }
   .flow-diagram {
     flex-direction: column;
