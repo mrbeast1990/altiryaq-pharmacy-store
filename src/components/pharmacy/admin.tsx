@@ -46,6 +46,7 @@ import {
 } from "./admin-customers";
 import { SettingsPanel } from "./admin-settings";
 import { ConnectionTest } from "./admin-connection";
+import { CatalogPanel } from "./admin-catalog";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 const route = getRouteApi("/_authenticated/admin");
 const allSections: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
@@ -97,7 +98,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
           <Unplug size={18} />
           <span>
             <strong>Teryaq Flow</strong>
-            <small>غير متصل</small>
+            <small>مصدر الكتالوج</small>
           </span>
         </div>
         <Link to="/" className="button button-outline">
@@ -158,8 +159,8 @@ export function AdminPage({ access }: { access: AdminAccess }) {
           <div className="admin-preview">
             <Info size={19} />
             <p>
-              <strong>الحسابات والصلاحيات وإعدادات المتجر مفعّلة</strong> — الطلبات والكتالوج غير
-              متصلة بعد، ولا تُحفظ تغييراتها.
+              <strong>الحسابات وإعدادات المتجر وإدارة الكتالوج مفعّلة</strong> — الطلبات وتعديل
+              الأقسام غير متصلة بعد.
             </p>
           </div>
           <div className="admin-page-heading">
@@ -183,9 +184,9 @@ export function AdminPage({ access }: { access: AdminAccess }) {
               <button className="button button-outline" disabled>
                 <Download size={16} /> تصدير البيانات
               </button>
-            ) : view === "catalog" || view === "categories" ? (
+            ) : view === "categories" ? (
               <button className="button button-primary" disabled>
-                <Plus size={16} /> {view === "catalog" ? "اختيار منتجات" : "إضافة قسم"}
+                <Plus size={16} /> إضافة قسم
               </button>
             ) : null}
           </div>
@@ -210,7 +211,8 @@ export function AdminPage({ access }: { access: AdminAccess }) {
                     section: "catalog" as const,
                     label: "المنتجات المنشورة",
                     icon: Package,
-                    detail: "بانتظار ربط الكتالوج",
+                    detail: "تُدار من كتالوج المتجر",
+                    count: "—",
                   },
                   {
                     section: "categories" as const,
@@ -282,10 +284,10 @@ export function AdminPage({ access }: { access: AdminAccess }) {
                       </span>
                       {can("connection") ? (
                         <Link to="/admin" search={{ view: "connection" }}>
-                          غير متصل <ChevronLeft size={15} />
+                          اختبار الاتصال <ChevronLeft size={15} />
                         </Link>
                       ) : (
-                        <span className="muted">غير متصل</span>
+                        <span className="muted">يديره المدير</span>
                       )}
                     </div>
                     <div>
@@ -317,8 +319,8 @@ export function AdminPage({ access }: { access: AdminAccess }) {
                     <Unplug size={26} />
                   </span>
                   <div>
-                    <h3>متجرك ينتظر ربط Teryaq Flow</h3>
-                    <p>بعد الربط، اختر المنتجات وراجع أسماءها وأسعارها قبل نشرها للعملاء.</p>
+                    <h3>الكتالوج يُدار عبر Teryaq Flow</h3>
+                    <p>اختر المنتجات من كتالوج المتجر وراجع أسماءها وأسعارها قبل نشرها للعملاء.</p>
                   </div>
                   <Link
                     to="/admin"
@@ -388,57 +390,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
               />
             </section>
           )}
-          {view === "catalog" && (
-            <>
-              <div className="inline-notice">
-                <ShieldCheck size={20} />
-                <p>
-                  تختار الصيدلية المنتجات من Teryaq Flow، وتراجع الاسم المعروض وسعر البيع ووحدة
-                  البيع قبل النشر. لا يتم استيراد جميع الأصناف تلقائياً.
-                </p>
-              </div>
-              <section className="admin-panel">
-                <div className="admin-list-toolbar">
-                  <div className="store-search">
-                    <Search size={18} />
-                    <input
-                      aria-label="بحث الكتالوج"
-                      placeholder="ابحث عن منتج في كتالوج المتجر..."
-                      value={search.q ?? ""}
-                      onChange={(e) =>
-                        void navigate({
-                          search: { ...search, q: e.target.value || undefined },
-                          replace: true,
-                        })
-                      }
-                    />
-                  </div>
-                  <span className="badge">0 منتجات منشورة</span>
-                </div>
-                <div className="admin-table-head">
-                  <span>المنتج والاسم المعروض</span>
-                  <span>القسم</span>
-                  <span>السعر والوحدة</span>
-                  <span>حالة النشر</span>
-                  <span>ترتيب العرض</span>
-                </div>
-                <EmptyState
-                  title="الكتالوج غير متصل بعد"
-                  description="ربط Teryaq Flow مطلوب لاختيار المنتجات ومراجعة الوصف والصورة والأسعار وإدارة النشر."
-                >
-                  {can("connection") && (
-                    <Link
-                      to="/admin"
-                      search={{ view: "connection" }}
-                      className="button button-outline"
-                    >
-                      عرض حالة الربط <ArrowLeft size={16} />
-                    </Link>
-                  )}
-                </EmptyState>
-              </section>
-            </>
-          )}
+          {view === "catalog" && <CatalogPanel isManager={isManager} />}
           {view === "categories" && (
             <section className="admin-panel">
               <div className="admin-panel-heading">
@@ -482,13 +434,13 @@ export function AdminPage({ access }: { access: AdminAccess }) {
                     <h2>Teryaq Flow</h2>
                     <p>المصدر المعتمد لكتالوج المتجر</p>
                   </div>
-                  <span className="badge badge-warm">غير متصل</span>
+                  <span className="badge badge-neutral">يُتحقق بالاختبار</span>
                 </div>
                 <div className="connection-description">
-                  <h3>لم يتم إعداد الربط الفعلي بعد</h3>
+                  <h3>الربط يتم من الخادم فقط</h3>
                   <p>
-                    لم يتم توفير عنوان الخدمة أو بيانات الوصول أو عقد التكامل. لا يتم جلب منتجات أو
-                    مخزون أو أسعار من أي نظام خارجي.
+                    يقرأ المتجر منتجات العملاء المعتمدين من Teryaq Flow، ويدير المدير الكتالوج من
+                    قسم «كتالوج المتجر». استخدم الاختبار للتحقق من اتصال واجهة العملاء الآن.
                   </p>
                   <ConnectionTest />
                 </div>
@@ -514,7 +466,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
                   </div>
                 </div>
                 <p className="small-note">
-                  المخطط يوضّح الربط المستقبلي فقط. جميع الاتصالات غير مفعّلة.
+                  المخطط يوضّح مسار البيانات. المتجر يتصل بـ Teryaq Flow فقط.
                 </p>
               </section>
               <section className="admin-panel">
@@ -550,7 +502,7 @@ export function AdminPage({ access }: { access: AdminAccess }) {
         </main>
         <footer className="admin-footer">
           <span>الترياق الشافي · لوحة الإدارة</span>
-          <span>الحسابات والإعدادات مفعّلة — باقي الخدمات غير متصلة</span>
+          <span>الحسابات والإعدادات والكتالوج مفعّلة — الطلبات غير متصلة</span>
         </footer>
       </div>
       <Sheet open={menu} onOpenChange={setMenu}>

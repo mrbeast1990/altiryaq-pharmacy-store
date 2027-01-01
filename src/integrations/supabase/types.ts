@@ -162,6 +162,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      log_catalog_action: {
+        Args: { _action: string; _details: Json }
+        Returns: undefined
+      }
       remove_staff_roles: { Args: { _user_id: string }; Returns: undefined }
       set_customer_status: {
         Args: {

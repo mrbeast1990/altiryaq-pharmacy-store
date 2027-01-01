@@ -82,6 +82,16 @@ export function describeAudit(entry: AuditEntry): string {
     if (to === "rejected") return `رفض حساب ${entry.targetName}`;
     return `إعادة حساب ${entry.targetName} إلى الانتظار`;
   }
+  const product = entry.details["store_name"] ?? "";
+  const revision = entry.details["revision"] ?? "";
+  const catalog: Record<string, string> = {
+    catalog_draft_created: "إنشاء مسودة منتج",
+    catalog_draft_updated: "تعديل منتج",
+    catalog_published: "نشر منتج",
+    catalog_hidden: "إخفاء منتج",
+  };
+  const label = catalog[entry.action];
+  if (label) return `${label} «${product}» (النسخة ${revision})`;
   return entry.action;
 }
 
