@@ -1,6 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
-import { Search, SlidersHorizontal, ArrowLeft, LockKeyhole, Clock3, X } from "lucide-react";
+import {
+  Search,
+  SlidersHorizontal,
+  ArrowLeft,
+  LockKeyhole,
+  Clock3,
+  X,
+  PackageOpen,
+} from "lucide-react";
 import { categories, pageHead } from "@/lib/pharmacy";
 import { EmptyState } from "@/components/pharmacy/empty-state";
 import {
@@ -10,7 +18,11 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { getPublicCatalog } from "@/lib/flow.functions";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getApprovedCatalog, getPublicCatalog } from "@/lib/flow.functions";
+import type { ApprovedCatalogProduct } from "@/lib/flow";
+import { useAuth } from "@/hooks/use-auth";
 export const Route = createFileRoute("/store")({
   validateSearch: z.object({
     q: z.string().optional(),
@@ -21,11 +33,36 @@ export const Route = createFileRoute("/store")({
   head: () => pageHead("المتجر", "تصفح أقسام العناية في صيدلية الترياق الشافي."),
   component: StorePage,
 });
+const priceFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 3 });
 function StorePage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const catalog = Route.useLoaderData();
+  // Visitors: always empty. Prices come only from the approved-customer call below.
+  Route.useLoaderData();
+  const { user, ready } = useAuth();
+  const fetchApproved = useServerFn(getApprovedCatalog);
+  const approved = useQuery({
+    queryKey: ["approved-catalog", user?.id ?? null],
+    queryFn: () => fetchApproved(),
+    enabled: ready && !!user,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const products: ApprovedCatalogProduct[] =
+    user && approved.data?.status === "connected" ? approved.data.products : [];
   const category = categories.find((c) => c.id === search.category);
+  const categoryOf = (product: ApprovedCatalogProduct) => {
+    const value = product.category.toLowerCase();
+    return categories.find((c) => c.id === value || c.name === product.category)?.id;
+  };
+  const term = (search.q ?? "").trim().toLowerCase();
+  const visible = products
+    .filter((p) => !category || categoryOf(p) === category.id)
+    .filter((p) => !term || `${p.name} ${p.description}`.toLowerCase().includes(term));
+  if (search.sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  else if (search.sort !== "newest")
+    visible.sort((a, b) => Number(b.featured) - Number(a.featured));
   const coming = category && !category.available;
   return (
     <main className="container page-main">
@@ -59,7 +96,7 @@ function StorePage() {
             search={{ ...(search.q ? { q: search.q } : {}) }}
             className={!category ? "selected" : ""}
           >
-            جميع الأقسام <span>0</span>
+            جميع الأقسام <span>{products.length}</span>
           </Link>
           {categories.map((c) => (
             <Link
@@ -70,7 +107,9 @@ function StorePage() {
             >
               <c.icon size={17} />
               {c.name}
-              <span>{c.available ? "0" : "قريباً"}</span>
+              <span>
+                {c.available ? products.filter((p) => categoryOf(p) === c.id).length : "قريباً"}
+              </span>
             </Link>
           ))}
           <div className="filter-account">
@@ -123,32 +162,55 @@ function StorePage() {
             </Select>
           </div>
           <div className="results-count">
-            {catalog.products.length} منتجات{" "}
-            {search.q && <span> · نتائج البحث عن «{search.q}»</span>}
+            {visible.length} منتجات {search.q && <span> · نتائج البحث عن «{search.q}»</span>}
           </div>
-          <div className="store-empty">
-            <EmptyState
-              {...(coming ? { icon: Clock3 } : {})}
-              title={
-                coming
-                  ? "هذا القسم قادم قريباً"
-                  : search.q
-                    ? "لا توجد نتائج للبحث"
-                    : "نجهّز لك اختيارات تستحق الثقة"
-              }
-              description={
-                coming
-                  ? "نعمل على تجهيز هذا القسم. يمكنك استكشاف الأقسام الأخرى في الوقت الحالي."
-                  : search.q
-                    ? "لا توجد منتجات منشورة حالياً. جرّب تصفّح الأقسام أو عد لاحقاً."
-                    : "لا توجد منتجات منشورة حالياً. ستظهر المنتجات بعد ربط Teryaq Flow ومراجعة الصيدلية للأسماء والأسعار."
-              }
-            >
-              <Link to="/store" search={{}} className="button button-outline">
-                عرض جميع الأقسام <ArrowLeft size={16} />
-              </Link>
-            </EmptyState>
-          </div>
+          {visible.length > 0 ? (
+            <div className="product-grid">
+              {visible.map((product) => (
+                <article key={product.id} className="product-card">
+                  <div className="product-image">
+                    {product.imageUrl ? (
+                      <img src={product.imageUrl} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <PackageOpen size={30} strokeWidth={1.4} />
+                    )}
+                  </div>
+                  <h3>{product.name}</h3>
+                  {product.description && <p>{product.description}</p>}
+                  {product.price !== null && (
+                    <div className="product-price">
+                      <bdi>{priceFormat.format(product.price)}</bdi>
+                      {product.priceUnit && <span>{product.priceUnit}</span>}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="store-empty">
+              <EmptyState
+                {...(coming ? { icon: Clock3 } : {})}
+                title={
+                  coming
+                    ? "هذا القسم قادم قريباً"
+                    : search.q
+                      ? "لا توجد نتائج للبحث"
+                      : "نجهّز لك اختيارات تستحق الثقة"
+                }
+                description={
+                  coming
+                    ? "نعمل على تجهيز هذا القسم. يمكنك استكشاف الأقسام الأخرى في الوقت الحالي."
+                    : search.q
+                      ? "لا توجد منتجات منشورة حالياً. جرّب تصفّح الأقسام أو عد لاحقاً."
+                      : "لا توجد منتجات منشورة حالياً. ستظهر المنتجات بعد ربط Teryaq Flow ومراجعة الصيدلية للأسماء والأسعار."
+                }
+              >
+                <Link to="/store" search={{}} className="button button-outline">
+                  عرض جميع الأقسام <ArrowLeft size={16} />
+                </Link>
+              </EmptyState>
+            </div>
+          )}
           <div className="inline-notice">
             <LockKeyhole size={18} />
             <p>

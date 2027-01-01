@@ -29,3 +29,17 @@ export function cleanSearchTerm(value: string): string {
     .trim()
     .slice(0, 80);
 }
+
+/** The caller's current approval status, read from the database; null when it cannot be read. */
+export async function getCustomerStatus(supabase: Client, userId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("status")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) {
+    console.error("[accounts] status lookup failed", error.message);
+    return null;
+  }
+  return data?.status ?? null;
+}

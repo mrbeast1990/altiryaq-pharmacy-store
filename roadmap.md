@@ -8,7 +8,8 @@
 - [x] Save pharmacy settings (names, contact, hours, delivery, banner) for managers and show them on the storefront.
 
 ## Disconnected by initial scope
-- Restricted prices and server-confirmed ordering are not built yet.
-- Flow catalog, inventory and pricing require its API contract and secure credentials.
+- Server-confirmed ordering is not built yet.
+- Flow Store API v1 adapter is built and gated to approved customers, but fails closed until the owner adds the secret FLOW_STORE_API_SECRET; no live 200 tested yet.
+- Visitor catalog stays empty until Flow offers a price-free endpoint; product detail pages, stock and ordering are not built.
 - Persistent catalog, category and order changes, real exports and WhatsApp checkout remain disabled.
 - Real pharmacy logo has not been supplied; address, contact numbers and hours are blank until a manager enters them in إعدادات المتجر.

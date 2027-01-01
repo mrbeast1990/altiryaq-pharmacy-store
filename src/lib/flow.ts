@@ -14,3 +14,23 @@ export type CatalogSnapshot =
 export interface TeryaqFlowClient {
   getPublicCatalog(): Promise<CatalogSnapshot>;
 }
+
+/** A price-bearing product. Only ever sent to a signed-in customer whose account is approved. */
+export interface ApprovedCatalogProduct {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  imageUrl: string;
+  price: number | null;
+  priceUnit: string;
+  featured: boolean;
+  /** Flow Store API v1 does not report stock. */
+  availability: "unknown";
+}
+
+/** What the signed-in caller gets. Every state except "connected" carries no products. */
+export type ApprovedCatalog =
+  | { status: "connected"; products: ApprovedCatalogProduct[] }
+  | { status: "locked"; reason: "pending" | "rejected" | "unverified"; products: [] }
+  | { status: "unavailable"; reason: "not_configured" | "unavailable"; products: [] };

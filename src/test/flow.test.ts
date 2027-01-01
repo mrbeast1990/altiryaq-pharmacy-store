@@ -1,13 +1,216 @@
-import { describe, expect, it } from "vitest";
-import { createTeryaqFlowClient } from "@/lib/flow.server";
-describe("Disconnected Flow boundary", () => {
-  it("returns an honest disconnected state and no invented products", async () => {
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { createTeryaqFlowClient, fetchFlowCatalog, loadApprovedCatalog } from "@/lib/flow.server";
+
+const SECRET = "test-credential-do-not-leak";
+const flowProduct = {
+  id: 7,
+  name: "  كريم مرطب\n ",
+  description: "وصف",
+  category: "cosmetics",
+  image_url: "https://flow.altiryaq-pharma.com/img/7.jpg",
+  price: 12.5,
+  price_unit: "د.ل",
+  featured: true,
+  availability: { status: "unknown" },
+  cost_price: 3,
+  accounting_name: "ITEM-0007",
+};
+const respond = (body: unknown, status = 200) =>
+  vi.fn(
+    async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }),
+  );
+const approved = async () => "approved";
+
+describe("Visitor catalog", () => {
+  it("stays disconnected and empty, with no prices", async () => {
     const catalog = await createTeryaqFlowClient().getPublicCatalog();
-    expect(catalog.status).toBe("disconnected");
-    expect(catalog.products).toEqual([]);
+    expect(catalog).toEqual({ status: "disconnected", products: [], reason: "not_configured" });
   });
-  it("does not expose prices, customer data or order totals in its public response", async () => {
-    const catalog = await createTeryaqFlowClient().getPublicCatalog();
-    expect(Object.keys(catalog).sort()).toEqual(["products", "reason", "status"]);
+});
+
+describe("Price-bearing catalog fails closed for unapproved accounts", () => {
+  it.each([
+    ["pending", "pending"],
+    ["rejected", "rejected"],
+    [null, "unverified"],
+    ["APPROVED", "unverified"],
+  ])("status %s gets no products and Flow is never contacted", async (status, reason) => {
+    const fetchImpl = respond({ products: [flowProduct] });
+    const catalog = await loadApprovedCatalog({
+      getStatus: async () => status,
+      secret: SECRET,
+      fetchImpl,
+    });
+    expect(catalog).toEqual({ status: "locked", reason, products: [] });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("treats a failed status lookup as unapproved", async () => {
+    const fetchImpl = respond({ products: [flowProduct] });
+    const catalog = await loadApprovedCatalog({
+      getStatus: async () => {
+        throw new Error("db down");
+      },
+      secret: SECRET,
+      fetchImpl,
+    });
+    expect(catalog.status).toBe("locked");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("Approved customer", () => {
+  it("gets sanitized products with only the allowlisted fields", async () => {
+    const fetchImpl = respond({ products: [flowProduct] });
+    const catalog = await loadApprovedCatalog({ getStatus: approved, secret: SECRET, fetchImpl });
+    expect(catalog).toEqual({
+      status: "connected",
+      products: [
+        {
+          id: "7",
+          name: "كريم مرطب",
+          description: "وصف",
+          category: "cosmetics",
+          imageUrl: "https://flow.altiryaq-pharma.com/img/7.jpg",
+          price: 12.5,
+          priceUnit: "د.ل",
+          featured: true,
+          availability: "unknown",
+        },
+      ],
+    });
+  });
+
+  it("sends the credential to the Flow address only, uncached, without following redirects", async () => {
+    const fetchImpl = respond({ products: [] });
+    await loadApprovedCatalog({ getStatus: approved, secret: SECRET, fetchImpl });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://flow.altiryaq-pharma.com/api/store/v1/products");
+    expect(init.cache).toBe("no-store");
+    expect(init.redirect).toBe("error");
+    expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${SECRET}`);
+  });
+
+  it("drops unusable products and unsafe values", async () => {
+    const fetchImpl = respond({
+      products: [
+        { name: "no id" },
+        { id: "a", name: "" },
+        "junk",
+        { id: "b", name: "ok", image_url: "javascript:alert(1)", price: "-4", featured: "yes" },
+        { id: "b", name: "duplicate" },
+      ],
+    });
+    const catalog = await loadApprovedCatalog({ getStatus: approved, secret: SECRET, fetchImpl });
+    expect(catalog.products).toEqual([
+      {
+        id: "b",
+        name: "ok",
+        description: "",
+        category: "",
+        imageUrl: "",
+        price: null,
+        priceUnit: "",
+        featured: false,
+        availability: "unknown",
+      },
+    ]);
+  });
+
+  it("returns an empty connected catalog when Flow has no products", async () => {
+    const catalog = await loadApprovedCatalog({
+      getStatus: approved,
+      secret: SECRET,
+      fetchImpl: respond({ products: [] }),
+    });
+    expect(catalog).toEqual({ status: "connected", products: [] });
+  });
+
+  it("is not_configured without a credential and does not contact Flow", async () => {
+    const fetchImpl = respond({ products: [flowProduct] });
+    for (const secret of [undefined, "", "   "]) {
+      const catalog = await loadApprovedCatalog({ getStatus: approved, secret, fetchImpl });
+      expect(catalog).toEqual({ status: "unavailable", reason: "not_configured", products: [] });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("Flow failures are bounded", () => {
+  it.each([
+    [401, "unauthorized"],
+    [403, "unauthorized"],
+    [500, "upstream"],
+  ])("status %i becomes %s", async (status, reason) => {
+    const result = await fetchFlowCatalog({
+      secret: SECRET,
+      fetchImpl: respond({ error: "Unauthorized" }, status),
+    });
+    expect(result).toEqual({ ok: false, reason });
+  });
+
+  it("rejects non-JSON, wrong shapes and oversized bodies", async () => {
+    for (const body of ["<html>", { items: [] }, "x".repeat(2_000_001)]) {
+      const result = await fetchFlowCatalog({ secret: SECRET, fetchImpl: respond(body) });
+      expect(result).toEqual({ ok: false, reason: "invalid" });
+    }
+  });
+
+  it("gives up when Flow does not answer in time", async () => {
+    const hanging = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+    const result = await fetchFlowCatalog({ secret: SECRET, fetchImpl: hanging, timeoutMs: 20 });
+    expect(result).toEqual({ ok: false, reason: "timeout" });
+  });
+
+  it("never puts the credential or upstream text in what the browser receives or in logs", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = (async () => {
+      throw new Error(`connect failed for Bearer ${SECRET}`);
+    }) as unknown as typeof fetch;
+    const results = [
+      await loadApprovedCatalog({ getStatus: approved, secret: SECRET, fetchImpl: failing }),
+      await loadApprovedCatalog({
+        getStatus: approved,
+        secret: SECRET,
+        fetchImpl: respond({ error: `bad token ${SECRET}` }, 401),
+      }),
+      await loadApprovedCatalog({
+        getStatus: approved,
+        secret: SECRET,
+        fetchImpl: respond({ products: [flowProduct] }),
+      }),
+    ];
+    expect(results[0]).toEqual({ status: "unavailable", reason: "unavailable", products: [] });
+    expect(results[1]).toEqual({ status: "unavailable", reason: "unavailable", products: [] });
+    expect(JSON.stringify(results)).not.toContain(SECRET);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(SECRET);
+    log.mockRestore();
+  });
+});
+
+describe("Credential stays on the server", () => {
+  it("is read only in the server function file and never under a browser-visible name", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir)) {
+        const full = path.join(dir, entry);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(ts|tsx)$/.test(entry)) files.push(full);
+      }
+    };
+    walk(path.resolve(__dirname, ".."));
+    const mentions = files
+      .filter((file) => !file.includes(`${path.sep}test${path.sep}`))
+      .filter((file) => readFileSync(file, "utf8").includes("FLOW_STORE_API_SECRET"))
+      .map((file) => path.basename(file))
+      .sort();
+    expect(mentions).toEqual(["flow.functions.ts", "flow.server.ts"]);
+    const all = files.map((file) => readFileSync(file, "utf8")).join("\n");
+    expect(all).not.toMatch(/VITE_[A-Z_]*FLOW/);
   });
 });
