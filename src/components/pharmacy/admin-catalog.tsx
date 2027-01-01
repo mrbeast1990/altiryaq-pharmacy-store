@@ -303,18 +303,23 @@ function ProductEditor({ editing, onClose }: { editing: Editing; onClose: () => 
   const getItem = useServerFn(getCatalogItem);
   const getCategories = useServerFn(getCatalogCategories);
   const getProduct = useServerFn(getCatalogProduct);
+  // A draft created in this editor is reloaded by its own id, never as a new draft again.
+  const productId = useRef(editing.productId);
   const load = useQuery({
     queryKey: ["catalog", "editor", editing.itemNo, editing.productId],
     queryFn: async () => {
       const [item, categories, product] = await Promise.all([
         getItem({ data: { itemNo: editing.itemNo } }),
         getCategories(),
-        editing.productId ? getProduct({ data: { id: editing.productId } }) : null,
+        productId.current ? getProduct({ data: { id: productId.current } }) : null,
       ]);
       return { item, categories, product };
     },
     staleTime: 0,
     gcTime: 0,
+    // The form is rebuilt only by the explicit reload, so unsaved edits survive a tab switch.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const back = (
     <button type="button" className="text-link catalog-back" onClick={onClose}>
@@ -363,6 +368,9 @@ function ProductEditor({ editing, onClose }: { editing: Editing; onClose: () => 
         initialProduct={product}
         initialImageUrls={data.product?.ok ? data.product.imageUrls : {}}
         onReload={() => void load.refetch()}
+        onSaved={(id) => {
+          productId.current = id;
+        }}
       />
     </>
   );
@@ -395,6 +403,7 @@ function EditorForm(props: {
   initialProduct: CatalogProduct | null;
   initialImageUrls: Record<string, string>;
   onReload: () => void;
+  onSaved: (id: string) => void;
 }) {
   const { categories } = props;
   const queryClient = useQueryClient();
@@ -438,6 +447,7 @@ function EditorForm(props: {
   const accept = (next: CatalogProduct, text: string) => {
     const nextForm = formFromProduct(next);
     setProduct(next);
+    props.onSaved(next.id);
     setForm(nextForm);
     setSaved(JSON.stringify(nextForm));
     setReviewed(false);
