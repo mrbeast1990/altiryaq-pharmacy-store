@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMAGE_KEY_PATTERN } from "./store-admin";
 import type {
   ApprovedCatalog,
   ApprovedCatalogProduct,
@@ -63,6 +64,9 @@ const rawProduct = z.object({
   description: z.unknown().optional(),
   category: z.unknown().optional(),
   image_url: z.unknown().optional(),
+  image_ref: z.unknown().optional(),
+  publish_status: z.unknown().optional(),
+  is_active: z.unknown().optional(),
   price: z.unknown().optional(),
   price_unit: z.unknown().optional(),
   featured: z.unknown().optional(),
@@ -73,6 +77,9 @@ export function sanitizeFlowProduct(input: unknown): ApprovedCatalogProduct | nu
   const parsed = rawProduct.safeParse(input);
   if (!parsed.success) return null;
   const raw = parsed.data;
+  // Store v1 already filters publication. Reject contradictory metadata if supplied.
+  if (raw.publish_status !== undefined && raw.publish_status !== "published") return null;
+  if (raw.is_active !== undefined && raw.is_active !== true) return null;
   const id = text(String(raw.id), 100);
   const name = text(raw.name, 200);
   if (!id || !name) return null;
@@ -80,7 +87,7 @@ export function sanitizeFlowProduct(input: unknown): ApprovedCatalogProduct | nu
     id,
     name,
     description: text(raw.description, 1000),
-    category: text(raw.category, 100),
+    category: storefrontCategory(text(raw.category, 100)),
     imageUrl: httpsUrl(raw.image_url),
     price: price(raw.price),
     priceUnit: text(raw.price_unit, 20),
@@ -89,11 +96,33 @@ export function sanitizeFlowProduct(input: unknown): ApprovedCatalogProduct | nu
   };
 }
 
+function storefrontCategory(category: string) {
+  switch (category.toLowerCase()) {
+    case "baby_supplies":
+      return "baby";
+    case "vitamins_supplements":
+      return "vitamins";
+    default:
+      return category;
+  }
+}
+
+// Only the approved catalog path supplies this callback. Never take object keys from a client.
+async function signPublishedImages(keys: string[]) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.storage
+    .from("product-images")
+    .createSignedUrls(keys, 300);
+  if (error || !data) return;
+  return data;
+}
+
 /** One bounded, uncached, authenticated read of the Flow product list. Never throws. */
 export async function fetchFlowCatalog(options: {
   secret: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  signImages?: typeof signPublishedImages;
 }): Promise<FlowFetchResult> {
   const doFetch = options.fetchImpl ?? fetch;
   try {
@@ -136,11 +165,30 @@ export async function fetchFlowCatalog(options: {
     }
     const products: ApprovedCatalogProduct[] = [];
     const seen = new Set<string>();
+    const images = new Map<string, ApprovedCatalogProduct[]>();
     for (const item of parsed.data.products.slice(0, MAX_PRODUCTS)) {
       const product = sanitizeFlowProduct(item);
       if (!product || seen.has(product.id)) continue;
       seen.add(product.id);
       products.push(product);
+      const ref = rawProduct.parse(item).image_ref;
+      if (options.signImages && typeof ref === "string" && IMAGE_KEY_PATTERN.test(ref)) {
+        const group = images.get(ref) ?? [];
+        group.push(product);
+        images.set(ref, group);
+      }
+    }
+    if (options.signImages && images.size) {
+      try {
+        const signed = await options.signImages([...images.keys()]);
+        for (const row of signed ?? []) {
+          if (row.error || !row.path) continue;
+          const url = httpsUrl(row.signedUrl);
+          if (url) for (const product of images.get(row.path) ?? []) product.imageUrl = url;
+        }
+      } catch {
+        // An unavailable image must not prevent loading an approved catalog.
+      }
     }
     return { ok: true, products, productCount: parsed.data.products.length };
   } catch (error) {
@@ -177,6 +225,7 @@ export async function loadApprovedCatalog(options: {
   }
   const result = await fetchFlowCatalog({
     secret,
+    signImages: signPublishedImages,
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
   });

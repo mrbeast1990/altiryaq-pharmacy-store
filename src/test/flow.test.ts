@@ -27,6 +27,18 @@ const respond = (body: unknown, status = 200) =>
     async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }),
   );
 const approved = async () => "approved";
+const sign = vi.fn();
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    storage: {
+      from: (bucket: string) => {
+        expect(bucket).toBe("product-images");
+        return { createSignedUrls: sign };
+      },
+    },
+  },
+}));
+const imageRef = "products/" + "a".repeat(32) + ".webp";
 
 describe("Visitor catalog", () => {
   it("stays disconnected and empty, with no prices", async () => {
@@ -42,7 +54,8 @@ describe("Price-bearing catalog fails closed for unapproved accounts", () => {
     [null, "unverified"],
     ["APPROVED", "unverified"],
   ])("status %s gets no products and Flow is never contacted", async (status, reason) => {
-    const fetchImpl = respond({ products: [flowProduct] });
+    sign.mockClear();
+    const fetchImpl = respond({ products: [{ ...flowProduct, image_ref: imageRef }] });
     const catalog = await loadApprovedCatalog({
       getStatus: async () => status,
       secret: SECRET,
@@ -50,6 +63,7 @@ describe("Price-bearing catalog fails closed for unapproved accounts", () => {
     });
     expect(catalog).toEqual({ status: "locked", reason, products: [] });
     expect(fetchImpl).not.toHaveBeenCalled();
+    expect(sign).not.toHaveBeenCalled();
   });
 
   it("treats a failed status lookup as unapproved", async () => {
@@ -67,6 +81,52 @@ describe("Price-bearing catalog fails closed for unapproved accounts", () => {
 });
 
 describe("Approved customer", () => {
+  it("maps Flow categories to existing storefront links", async () => {
+    const products = ["baby_supplies", "vitamins_supplements", "cosmetics", "baby", "vitamins"].map(
+      (category, id) => ({ ...flowProduct, category, id }),
+    );
+    const catalog = await loadApprovedCatalog({
+      getStatus: approved,
+      secret: SECRET,
+      fetchImpl: respond({ products }),
+    });
+    expect(catalog.products.map((p) => p.category)).toEqual([
+      "baby",
+      "vitamins",
+      "cosmetics",
+      "baby",
+      "vitamins",
+    ]);
+  });
+
+  it("signs only valid references from visible products for approved customers", async () => {
+    sign.mockClear();
+    const signedUrl = "https://storage.example.test/signed-preview";
+    sign.mockResolvedValue({ data: [{ path: imageRef, signedUrl }], error: null });
+    const item = { ...flowProduct, image_url: null, image_ref: imageRef };
+    const fetchImpl = respond({
+      products: [
+        item,
+        { ...item, id: 8, image_ref: "../secret.png" },
+        { ...item, id: 9, publish_status: "hidden", image_ref: imageRef.replace(/a/g, "b") },
+        { ...item, id: 10, publish_status: "draft" },
+        { ...item, id: 11, is_active: false },
+        { ...item, id: 12, publish_status: "coming_soon" },
+      ],
+    });
+    const result = await loadApprovedCatalog({ getStatus: approved, secret: SECRET, fetchImpl });
+    expect(sign).toHaveBeenCalledExactlyOnceWith([imageRef], 300);
+    expect(result.products.map((p) => [p.id, p.imageUrl])).toEqual([
+      ["7", signedUrl],
+      ["8", ""],
+    ]);
+    expect(JSON.stringify(result)).not.toContain("image_ref");
+    expect(JSON.stringify(result)).not.toContain(SECRET);
+    sign.mockRejectedValueOnce(new Error("Storage unavailable"));
+    const fallback = await loadApprovedCatalog({ getStatus: approved, secret: SECRET, fetchImpl });
+    expect(fallback.products[0]?.imageUrl).toBe("");
+  });
+
   it("gets sanitized products with only the allowlisted fields", async () => {
     const fetchImpl = respond({ products: [flowProduct] });
     const catalog = await loadApprovedCatalog({ getStatus: approved, secret: SECRET, fetchImpl });
