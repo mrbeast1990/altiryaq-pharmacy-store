@@ -106,6 +106,32 @@ describe("Admin API requests", () => {
     expect(headersOf(calls[0])["X-Review-Confirmed"]).toBeUndefined();
   });
 
+  const minimal = { ...fields, categoryId: null, approvedPrice: null, priceUnitLabel: "" };
+
+  it("creates an item 500 draft with only a display name and rejects invalid item numbers locally", async () => {
+    const { calls, options } = server({ product: {
+      ...flowProduct, item_no: 500, category_id: null, approved_store_price: null, price_unit_label: null,
+    } }, 201);
+    for (const invalid of ["", "0", "-1", "1.5", "1e3", "abc", "2147483648", "9007199254740992"]) {
+      expect(await createDraft(options, invalid, minimal)).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(calls).toHaveLength(0);
+    expect(await createDraft(options, "500", minimal)).toMatchObject({ ok: true, data: { itemNo: "500" } });
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      item_no: 500, store_name: minimal.storeName, featured: false,
+    });
+  });
+
+  it("clears optional draft fields with Flow-compatible values and omits an unset display order", async () => {
+    const { calls, options } = server({ product: flowProduct });
+    const result = await updateDraft(options, ID, "rev-7", { ...minimal, priceUnitLabel: "  " });
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      store_name: minimal.storeName, featured: false, store_description: "", usage_instructions: "",
+      category_id: null, approved_store_price: null, price_unit_label: null, image_refs: [],
+    });
+  });
+
   it("never returns the reference price or other private fields on a product", async () => {
     const { options } = server({ product: flowProduct });
     const result = await updateDraft(options, ID, "rev-7", fields);

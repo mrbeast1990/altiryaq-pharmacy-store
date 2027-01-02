@@ -291,11 +291,13 @@ function payload(fields: DraftFields, mode: "create" | "update"): Record<string,
   };
   put("store_description", fields.storeDescription, !fields.storeDescription);
   put("usage_instructions", fields.usageInstructions, !fields.usageInstructions);
-  put("price_unit_label", fields.priceUnitLabel, !fields.priceUnitLabel);
+  const unit = fields.priceUnitLabel.trim() || null;
+  put("price_unit_label", unit, unit === null);
   put("image_refs", fields.imageRefs, fields.imageRefs.length === 0);
-  put("category_id", fields.categoryId, fields.categoryId === null);
+  const category = fields.categoryId?.trim() || null;
+  put("category_id", category, category === null);
   put("approved_store_price", fields.approvedPrice, fields.approvedPrice === null);
-  put("display_order", fields.displayOrder, fields.displayOrder === null);
+  if (fields.displayOrder !== null) body["display_order"] = fields.displayOrder;
   return body;
 }
 
@@ -305,13 +307,15 @@ export async function createDraft(
   itemNo: string,
   fields: DraftFields,
 ): Promise<CatalogResult<CatalogProduct>> {
-  if (!ITEM_NO.test(itemNo)) return fail("invalid");
+  const number = Number(itemNo);
+  if (!/^\d+$/.test(itemNo) || !Number.isSafeInteger(number) || number <= 0 || number > 2147483647)
+    return fail("invalid");
   const result = await call(options, "POST", "/products", {
-    body: { item_no: itemNo, ...payload(fields, "create") },
+    body: { item_no: number, ...payload(fields, "create") },
   });
   if (!result.ok) return result;
   const created = productResult(result.json);
-  if (created.ok && created.data.itemNo !== itemNo) return fail("unavailable");
+  if (created.ok && created.data.itemNo !== String(number)) return fail("unavailable");
   return created;
 }
 
